@@ -24,6 +24,7 @@
 | HTX Ultra | 33E4:5608, 5617, 5618, 5619 | FF02 / 02 (推定) | Mousefit | www.mouse.fit | 機種表から登録 / 未検証 |
 | ATK F1 V3 ULTIMATE+ | 実機依存 | 16B 中継 | `atk.rs` | ATK HUB | **有線+ドングル実機検証済** (AGENTS.md の現状を参照) |
 | LAMZU MAYA X V2 | 249b/実機依存 | feature report | `lamzu.rs` | LAMZU Aurora | プロトコル実装あり・一部未検証 (LAMZU_MAYA_X_V2_AUDIT2.md) |
+| Logicool PRO X SUPERLIGHT 2 | `046D:C54D` (無線) / `046D:C09B` (有線) | `FF00 / 02` (+ `01` 監視) | `logitech/` (HID++ 2.0) | Logicool G HUB | **v2 実機検証** (オンボード5プロファイル・44K XY DPI・無線8K/有線1K・LOD・ボタン・スリープ・電池・休眠検知) |
 
 **接続方式でプロトコルが変わる点に注意**: mouse.fit の新プロトコル (64B feature report) は
 有線機種専用 — 8K ドングルは Windows の feature report を一切持たず、ドングル経由は

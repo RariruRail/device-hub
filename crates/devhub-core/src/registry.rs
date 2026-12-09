@@ -265,6 +265,36 @@ pub const KNOWN: &[KnownDevice] = &[
         driver: DriverKind::Lamzu,
         verified: false,
     },
+    // ---------------------------------------------------------------- マウス (Logitech / Logicool HID++ 2.0)
+    // PRO X SUPERLIGHT 2 — LIGHTSPEED Receiver (046D:C54D, WPID=0x40A9)。
+    // 設定 = FF00/0002 (20B HID++ 2.0 Long report)、休眠/接続監視 = FF00/0001 (7B Short report)。
+    KnownDevice {
+        vid: 0x046D,
+        pid: 0xC54D,
+        usage_page: Some(0xFF00),
+        usage: Some(0x0002),
+        kind: DeviceKind::Mouse,
+        vendor: "Logitech",
+        model: "pro-x-2",
+        name: "PRO X SUPERLIGHT 2",
+        transport: Transport::Wireless24G,
+        driver: DriverKind::Logitech,
+        verified: true,
+    },
+    // PRO X SUPERLIGHT 2 — 有線直結 (046D:C09B、FW_INFO model_id 40a9c09b で確認)。
+    KnownDevice {
+        vid: 0x046D,
+        pid: 0xC09B,
+        usage_page: Some(0xFF00),
+        usage: Some(0x0002),
+        kind: DeviceKind::Mouse,
+        vendor: "Logitech",
+        model: "pro-x-2",
+        name: "PRO X SUPERLIGHT 2",
+        transport: Transport::Wired,
+        driver: DriverKind::Logitech,
+        verified: false,
+    },
 ];
 
 /// 列挙結果 (VID/PID/usage) に合う既知デバイス。`0xFFFF` のプレースホルダは一致しない。

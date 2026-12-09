@@ -22,6 +22,8 @@ use std::sync::{Arc, Mutex};
 pub mod atk;
 #[doc(hidden)]
 pub mod lamzu;
+#[doc(hidden)]
+pub mod logitech;
 #[allow(dead_code)]
 mod mousefit;
 mod mousefit8;
@@ -53,6 +55,7 @@ fn driver_ready(kind: DriverKind) -> bool {
         DriverKind::Walkplay => true,
         DriverKind::Atk => true,
         DriverKind::Lamzu => true,
+        DriverKind::Logitech => true,
         DriverKind::Unsupported => false,
     }
 }
@@ -287,6 +290,9 @@ impl RealHub {
             DriverKind::Walkplay => Arc::new(walkplay::open(dev, info)?),
             DriverKind::Atk => Arc::new(atk::open(dev, info, events)?),
             DriverKind::Lamzu => Arc::new(lamzu::open(dev, info, events)?),
+            DriverKind::Logitech => {
+                Arc::new(logitech::open(dev, info, events, self.detected.clone())?)
+            }
             DriverKind::Unsupported => {
                 return Err(HubError::NotImplemented("このデバイスのドライバ"))
             }

@@ -72,6 +72,8 @@ pub enum DriverKind {
     Atk,
     /// www.lamzu.net / Aurora 系 (64B feature report、if2 FFFF:00)。
     Lamzu,
+    /// Logitech / Logicool HID++ 2.0 (PRO X SUPERLIGHT 2 等、0xFF00/0x0002 Long report)。
+    Logitech,
     /// 未割り当て (検出だけできる)。
     Unsupported,
 }

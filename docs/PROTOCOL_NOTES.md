@@ -1104,3 +1104,54 @@ get/set は cmd が +0x80/同一値の関係。`devID` はプロファイル番�
 - 公式の日本語表示名: 移動同期 / 直線補正 / リップル / LOD / ガラスモード / 20K FPS / 競技モード / 角度調整 /
   スリープ時間 / スクロールBhop / ホイール応答時間 / デバウンスタイム / 高速トリガー / ドングルLED (信号) /
   プロファイルをリセット / 完全初期化。X-Y軸分離は DPI タブの X/Y 切り替えで扱う (設定行には出さない)。
+
+## 6. Logitech / Logicool HID++ 2.0 (v4.2) — PRO X SUPERLIGHT 2 (`046D:C54D` / `046D:C09B`)
+
+実機読み取りプローブ (`046D:C54D` LIGHTSPEED Receiver + ペアリング済み `PRO X 2`, WPID `0x40A9`,
+Wired USB PID `0xC09B`, FW `MPM 32.05.B0029`, Bootloader `BL1 71.05.B0029`, Receiver FW `07.02.B0011`) に基づく。
+実装: `crates/devhub-hid/src/logitech/` (`hidpp.rs`, `onboard.rs`, `mod.rs`)。
+
+### 6.1 トランスポートと休眠検知
+
+- **設定チャネル**: `usage_page=0xFF00, usage=0x0002` — 20B Long Report (`0x11`)。
+  フレーム: `[0x11, dev_idx, feat_idx, (func<<4)|sw_id, params[16]]`。
+  無線レシーバー経由は `dev_idx = 0x01` (スロット 1..=6 を IRoot Ping で自動検出)、有線直結は `0xFF`。
+- **監視・レシーバーチャネル**: `usage_page=0xFF00, usage=0x0001` — 7B Short Report (`0x10`)。
+  - レシーバー FW: `dev_idx=0xFF, sub_id=0x81, reg=0xF1, sub=0x01/0x02` → `07.02.B0011` (マウス休眠中でも応答)。
+  - **休眠検知**: マウス休眠中に Long Report で問い合わせると、Short Report コレクション側に
+    `10 01 8F <feat> <fn|sw> 08 00` (`0x08` = `RESOURCE_ERROR`) が返り、Long 側はタイムアウトする。
+  - **覚醒検知**: Short Report の `sub_id=0x41` (Device Connection notification) で
+    `byte[4] & 0x40 == 0` (link established) を受けたら `HubEvent::StateChanged` を発火。
+
+### 6.2 列挙された主要 HID++ 2.0 機能 (`0x0001` IFeatureSet)
+
+| Feature ID | 名前 | 用途・実機確認 |
+|---|---|---|
+| `0x0000` / `0x0001` | `IROOT` / `IFEATURESET` | 動的 index 解決 (全 32 機能) |
+| `0x0003` (v7) | `FW_INFO` | 本体 FW (`MPM 32.05.B0029`)、`model_id = 40a9c09b0000` |
+| `0x0005` (v5) | `DEVICE_NAME` | `"PRO X 2"` (type=3 = Mouse) |
+| `0x1004` (v5) | `UNIFIED_BATTERY` | `fn 1`: `r[0]` = % (0..100), `r[2]` = 充電状態 (0=放電, 1..4=充電系) |
+| `0x1D4B` (v0) | `WIRELESS_DEVICE_STATUS` | 無線再接続イベント |
+| `0x2202` (v0) | `EXTENDED_ADJUSTABLE_DPI` | HERO 2: 100–44,000 DPI (区分刻み: 1/2/5/10/20/50/100/125/200)、X/Y 独立、LOD 1..3 |
+| `0x8061` (v0) | `EXTENDED_ADJUSTABLE_REPORT_RATE` | `fn 0` wired mask `0x000F` (125–1K)、`fn 1` wireless mask `0x007F` (125–8K) |
+| `0x8090` (v3) | `MODE_STATUS` | スイッチ / 動作モード状態 (`fn 0` = `00 03`, `fn 2` = `00 0C`) |
+| `0x8100` (v0) | `ONBOARD_PROFILES` | Profile Format 7, 5 プロファイル, 5 ボタン, 16 セクタ, `sector_size = 255` |
+
+### 6.3 `0x8100` ONBOARD_PROFILES (Profile Format 7, 255B セクタ)
+
+- **セクタ長**: `255` バイト (`253B` データ + 末尾 `2B` Big-Endian CRC16-CCITT, poly `0x1021`, init `0xFFFF`)。
+  `memoryRead (fn 5)` は `offset = 240` が `ERR 0x02` (`INVALID_ARGUMENT`) となるため、末尾は `offset = 239` で 16B 読む。
+- **セクタ書き込み**: `fn 6` (`memoryAddrWrite(sec, 0, 255)`) → `fn 7` (`memoryWrite` 16B × 16, 最終チャンク末尾 0 埋め) →
+  `fn 8` (`memoryWriteEnd`) → `fn 1` (`setOnboardMode(1)`) → `fn 3` (`setCurrentProfile(sec)`)。
+- **Sector `0x0000` (Directory)**: `[sec_hi, sec_lo, enabled(1/0), 0xFF]` × 5 + 残余 `0xFF` + BE CRC16 (`0x4037` 実機一致)。
+- **Sector `0x0001..=0x0005` / `0x0101` (OOB 初期値)**:
+  - `+0x00`: 無線ポーリングレート index (`0=125 .. 6=8000`)
+  - `+0x01`: 有線ポーリングレート index (`0=125 .. 3=1000`)
+  - `+0x02` / `+0x03`: 既定 DPI index / シフト DPI index (`0..4`)
+  - `+0x04..+0x1C` (5 段 × 5B): `[dpi_x u16LE, dpi_y u16LE, lod u8]` (`dpi_x == 0` は無効ステージ、`lod` 1=Low/2=Med/3=High)
+  - `+0x2C..+0x2F`: 浅いスリープ秒数 (`u16LE`, 既定 60s) / 深いスリープ秒数 (`u16LE`, 既定 300s)
+  - `+0x30..+0x43` (5 ボタン × 4B): `80 00 00 00`=無効, `80 01 <be16 mask>`=マウスボタン,
+    `80 02 <mods> <usage>`=キーボード, `80 03 <be16 consumer>`=メディア,
+    `90 01/02`=横スクロール, `90 03/04/05/07`=DPI Up/Down/Cycle/Shift, `90 08`=プロファイル順送り。
+  - `+0xFD..+0xFE`: BE CRC16-CCITT (`0x84DB` 実機一致)。
+  - 未知領域 (`+0x1D..+0x2B`, `+0x44..+0xFC`) は読み出した元バイト列をそのまま温存する。
